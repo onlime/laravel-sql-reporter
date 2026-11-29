@@ -161,6 +161,7 @@ it('returns valid values for redact url parameters', function (mixed $value, arr
     expect($this->config->redactUrlParameters())->toBe($expected);
 })->with([
     'array (default)' => [['*token*', 'code'], ['*token*', 'code']],
+    'array with whitespace and empty entries' => [[' *token* ', '', 'code', ' ', null], ['*token*', 'code']],
     'comma-separated (.env)' => ['*token*, code,,', ['*token*', 'code']],
     'empty (.env)' => ['', []],
 ]);
@@ -173,6 +174,7 @@ it('returns valid values for redact columns', function (mixed $value, array $exp
     expect($this->config->redactColumns())->toBe($expected);
 })->with([
     'array (default)' => [['password', 'sessions.id'], ['password', 'sessions.id']],
+    'array with whitespace and empty entries' => [[' password ', '', 'sessions.id', ' ', null], ['password', 'sessions.id']],
     'comma-separated (.env)' => ['password, sessions.id,,', ['password', 'sessions.id']],
     'empty (.env)' => ['', []],
 ]);

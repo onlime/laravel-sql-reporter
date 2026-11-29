@@ -205,16 +205,14 @@ class Config
     }
 
     /**
-     * Get the values of a list option, which are comma-separated if set in .env.
+     * Get the values of a list option, which are comma-separated if set in .env, trimmed and without empty ones.
      *
      * @return array<int, string>
      */
     private function list(mixed $values): array
     {
-        if (is_string($values)) {
-            $values = array_filter(array_map(trim(...), explode(',', $values)));
-        }
+        $values = is_string($values) ? explode(',', $values) : (array) $values;
 
-        return array_values((array) $values);
+        return array_values(array_filter(array_map(fn (mixed $value) => trim((string) $value), $values)));
     }
 }

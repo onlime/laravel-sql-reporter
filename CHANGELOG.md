@@ -1,6 +1,11 @@
 # CHANGELOG
 
-## [v1.6.x (Unreleased)](https://github.com/onlime/laravel-sql-reporter/compare/v1.6.0...main)
+## [v1.7.x (Unreleased)](https://github.com/onlime/laravel-sql-reporter/compare/v1.7.0...main)
+
+## [v1.7.0 (2026-11-29)](https://github.com/onlime/laravel-sql-reporter/compare/v1.6.0...v1.7.0)
+
+- Security | Password hashes are redacted anywhere in a query value, e.g. `'{"password":"$2y$[redacted]"}'` in the JSON of an audit, and only those of known algorithms keep their identifier, like in [onlime/laravel-http-client-global-logger](https://github.com/onlime/laravel-http-client-global-logger). Any other `$…$` value is only redacted by its column or your own rules now, and then entirely: a secret like `$Summer-2024$…` was logged as `'$Summer-2024$[redacted]'`. See [Query values](README.md#query-values).
+- Security | Whitespace around the entries of the options `redact_columns` and `redact_url_parameters` in a published config file is ignored, and so are empty entries, like those of a comma-separated string in `.env`. An entry like `' api_key'` matched nothing.
 
 ## [v1.6.0 (2026-11-15)](https://github.com/onlime/laravel-sql-reporter/compare/v1.5.0...v1.6.0)
 

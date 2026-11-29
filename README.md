@@ -237,7 +237,7 @@ update `sessions` set `payload` = '[redacted]', `user_id` = 1 where `id` = '[red
   ```
 
   To redact no columns at all, set it to an empty value: `SQL_REPORTER_QUERIES_REDACT_COLUMNS=`.
-- **Password hashes:** Always redacted except for their algorithm identifier, in any column, e.g. `'$2y$[redacted]'` (bcrypt) or `'$argon2id$[redacted]'`. This works for any hash in the modular crypt format (`$<identifier>$…`), also for legacy ones like `'$6$[redacted]'` (SHA-512-crypt) or `'$P$[redacted]'` (phpass).
+- **Password hashes** of known algorithms in the modular crypt format (`$<identifier>$…`): Always redacted except for their algorithm identifier, in any column and anywhere in a value, e.g. `'$2y$[redacted]'` (bcrypt), or `'{"password":"$argon2id$[redacted]"}'` in the JSON of an audit. Also yescrypt, scrypt, PBKDF2, and legacy ones like `'$6$[redacted]'` (SHA-512-crypt), `'$apr1$[redacted]'` (Apache's MD5-crypt) or `'$P$[redacted]'` (phpass). Any other `$…$` value, e.g. `$Summer-2024$…`, isn't taken for a hash. It's only redacted by its column or your own rules, and then entirely (`'[redacted]'`).
 - **Your own rules:** A callback, e.g. in your `AppServiceProvider`. It gets each value (except `null`), its column and table, if known, and the query with its `?` placeholders:
 
   ```php
@@ -249,7 +249,7 @@ update `sessions` set `payload` = '[redacted]', `user_id` = 1 where `id` = '[red
   });
   ```
 
-The column of a value is found in the query, e.g. `"email" = ?`, `set "email" = ?`, `"id" in (?, ?)` or the columns of an insert. It's unknown for a value in an expression, e.g. `lower("email") = ?`, or among the values of an insert with expressions, e.g. `now()`. Such a value is only redacted if it's a password hash, or if your callback asks for it.
+The column of a value is found in the query, e.g. `"email" = ?`, `set "email" = ?`, `"id" in (?, ?)` or the columns of an insert. It's unknown for a value in an expression, e.g. `lower("email") = ?`, or among the values of an insert with expressions, e.g. `now()`. Such a value is only redacted if your callback asks for it, and a password hash in it always is.
 
 The include, exclude and report patterns match the redacted queries. A `Writer::shouldReportQuery()` callback still gets the original values in `SqlQuery::$bindings`.
 

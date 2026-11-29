@@ -9,9 +9,9 @@ use Onlime\LaravelSqlReporter\Config;
 use Onlime\LaravelSqlReporter\Writer;
 
 /**
- * Redacts the secrets among the values (bindings) of a logged query: password hashes, of which only the algorithm
- * identifier is kept (e.g. $2y$[redacted]), the values of the columns in the redact_columns option, and the values
- * the Writer::redactBindingUsing() callback asks for.
+ * Redacts the secrets among the values (bindings) of a logged query: the values of the columns in the redact_columns
+ * option, the values the Writer::redactBindingUsing() callback asks for, and password hashes anywhere in a value, of
+ * which only the algorithm identifier is kept (e.g. $2y$[redacted]).
  */
 class Redactor
 {
@@ -21,11 +21,15 @@ class Redactor
     public const string REDACTED = '[redacted]';
 
     /**
-     * A password hash in the modular crypt format, $<identifier>$…, e.g. $2y$ (bcrypt), $argon2id$, or legacy ones like
-     * $1$ (MD5-crypt), $6$ (SHA-512-crypt) or $P$ (phpass), with at least 16 more characters and no whitespace, unlike
-     * short or spaced values like $5$ or $x$ + $y$. Its identifier is the first group.
+     * A password hash in the modular crypt format, $<identifier>$…, of a known algorithm: $2y$ (bcrypt, also $2$, $2a$,
+     * $2b$, $2x$), $argon2id$ (also $argon2i$, $argon2d$), $y$ and $gy$ (yescrypt), $7$ and $scrypt$, $pbkdf2$ (also with
+     * the digest, e.g. $pbkdf2-sha256$), or legacy ones like $1$ and $apr1$ (MD5-crypt), $5$ and $6$ (SHA-256/512-crypt),
+     * $P$ and $H$ (phpass), $sha1$ or $md5$. It is followed by at least 16 characters of a hash, also a JSON-escaped
+     * slash (\/), unlike short or spaced values like $5$ or $x$ + $y$. Its identifier is the first group, the only part
+     * kept, e.g. $2y$[redacted]. Only known ones are kept, as any other part of a value like $Summer-2024$… could be
+     * part of a password.
      */
-    private const string HASH = '/^\$([\w-]+)\$\S{16,}$/';
+    private const string HASH = '(\$(?:2[abxy]?|argon2(?:id?|d)|g?y|scrypt|pbkdf2(?:-sha\d{1,3})?|[1567PH]|apr1|sha1|md5)\$)[\w.\/\\\\+=,$-]{16,}';
 
     public function __construct(
         private readonly Config $config
@@ -51,17 +55,13 @@ class Redactor
                 continue;
             }
 
-            if (is_string($value) && ($hash = $this->redactHash($value)) !== null) {
-                $redacted[$key] = $hash;
-
-                continue;
-            }
-
             [$table, $column] = ($columns ??= QueryColumns::resolve($query, $tablePrefix))[$index] ?? [null, null];
 
             if (($column !== null && $this->matches($patterns, $table, $column))
                 || Writer::shouldRedactBinding($value, $column, $table, $query)) {
-                $redacted[$key] = self::REDACTED;
+                $redacted[$key] = $this->redactValue($value);
+            } elseif (is_string($value) && ($withoutHashes = $this->redactHashes($value)) !== $value) {
+                $redacted[$key] = $withoutHashes;
             }
         }
 
@@ -69,14 +69,21 @@ class Redactor
     }
 
     /**
-     * Get a password hash redacted except for its algorithm identifier, e.g. $2y$[redacted], or null if the value
-     * is no password hash.
+     * Get the replacement for a whole value. If it's a password hash, it keeps its algorithm identifier, e.g.
+     * $2y$[redacted].
      */
-    private function redactHash(string $value): ?string
+    private function redactValue(mixed $value): string
     {
-        $algorithm = Str::match(self::HASH, $value);
+        return (is_string($value) ? Str::match('/^'.self::HASH.'/', $value) : '').self::REDACTED;
+    }
 
-        return $algorithm !== '' ? '$'.$algorithm.'$'.self::REDACTED : null;
+    /**
+     * Redact the password hashes anywhere in a value, e.g. in JSON, except for their algorithm identifier. On a PCRE
+     * failure (null), never fall back to the original value.
+     */
+    private function redactHashes(string $value): string
+    {
+        return preg_replace('/'.self::HASH.'/', '${1}'.self::REDACTED, $value) ?? self::REDACTED;
     }
 
     /**

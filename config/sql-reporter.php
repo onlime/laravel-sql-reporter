@@ -180,7 +180,8 @@ return [
          * passwords, tokens or session payloads. Column names (e.g. 'smtp_password') or table.column
          * (e.g. 'sessions.id'), case-insensitive, with * wildcards. The table prefix is ignored. In .env, separate
          * them by commas. Set it to an empty value to redact no columns at all. Independent of this option, password
-         * hashes are always redacted except for their algorithm identifier, e.g. '$2y$[redacted]'.
+         * hashes of known algorithms are always redacted except for their algorithm identifier, anywhere in a value,
+         * e.g. '$2y$[redacted]'.
          */
         'redact_columns' => env('SQL_REPORTER_QUERIES_REDACT_COLUMNS', [
             '*password', '*token', '*secret*', 'two_factor_*', 'payload', 'sessions.id', 'cache.value',
