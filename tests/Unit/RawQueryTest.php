@@ -54,6 +54,9 @@ it('redacts secrets among the values, along with values that cannot be escaped a
         ->toBe('update "app_sessions" set "user_id" = 1, "note" = \'$2y$[redacted]\' where "id" = \'[redacted]\'')
         ->and($rawQuery->build('insert into "app_users" ("name", "password") values (?, ?)', ["a\0b", 'plain']))
         ->toBe('insert into "app_users" ("name", "password") values (x\'610062\', \'[redacted]\')')
+        // a hash within a value that can't be escaped as a string: a, null byte, $2y$[redacted]
+        ->and($rawQuery->build('update "app_users" set "note" = ?', ["a\0".$hash]))
+        ->toBe('update "app_users" set "note" = x\''.bin2hex("a\0\$2y\$[redacted]").'\'')
         // the bindings are found like the grammar does, not within string literals or in escaped ? operators
         ->and($rawQuery->build('select * from "app_users" where "title" = \'?\' and "tags" ?? ? and "password" = ?', ['a', 'b']))
         ->toBe('select * from "app_users" where "title" = \'?\' and "tags" ?? \'a\' and "password" = \'[redacted]\'');

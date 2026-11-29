@@ -2,6 +2,8 @@
 
 ## [v1.6.x (Unreleased)](https://github.com/onlime/laravel-sql-reporter/compare/v1.6.0...main)
 
+- Security | Password hashes are redacted anywhere in a query value, e.g. `'{"password":"$2y$[redacted]"}'` in the JSON of an audit, and only those of known algorithms keep their identifier, like in [onlime/laravel-http-client-global-logger](https://github.com/onlime/laravel-http-client-global-logger). Any other `$…$` value is only redacted by its column or your own rules now, and then entirely: a secret like `$Summer-2024$…` was logged as `'$Summer-2024$[redacted]'`. See [Query values](README.md#query-values).
+
 ## [v1.6.0 (2026-11-15)](https://github.com/onlime/laravel-sql-reporter/compare/v1.5.0...v1.6.0)
 
 - Security | Secrets among the values of logged queries are redacted, in the log and in the `QueryLogWritten` event. The values of the columns in the new `SQL_REPORTER_QUERIES_REDACT_COLUMNS` option are replaced by `[redacted]`. It defaults to `*password,*token,*secret*,two_factor_*,payload,sessions.id,cache.value` (column names or `table.column`, case-insensitive, with wildcards), also if your published config file doesn't have this option yet. Password hashes in the modular crypt format are redacted in any column, except for their algorithm identifier, e.g. `'$2y$[redacted]'`. Add your own rules with `Writer::redactBindingUsing()`. See [Query values](README.md#query-values).
